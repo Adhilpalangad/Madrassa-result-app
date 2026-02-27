@@ -63,7 +63,7 @@ export default function Home() {
       <header className="bg-primary py-6 px-4 shadow-md">
         <div className="max-w-4xl mx-auto flex items-center gap-3">
           <GraduationCap className="w-10 h-10 text-primary-foreground" />
-          <h1 className="text-3xl font-bold text-primary-foreground">Madrasa Result Hub</h1>
+          <h1 className="text-3xl font-bold text-primary-foreground">Noorul Huda Madrassa</h1>
         </div>
       </header>
 
@@ -87,8 +87,8 @@ export default function Home() {
                     />
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                   </div>
-                  <Button 
-                    type="submit" 
+                  <Button
+                    type="submit"
                     className="w-full h-12 text-lg font-bold shadow-lg hover:shadow-xl transition-all"
                     disabled={loading}
                   >
@@ -97,7 +97,7 @@ export default function Home() {
                 </form>
               </CardContent>
             </Card>
-            
+
             <div className="mt-12 text-center text-muted-foreground max-w-sm">
               <p>Results are published periodically. If your result is not showing, please contact the administration.</p>
             </div>
@@ -108,8 +108,8 @@ export default function Home() {
       </main>
 
       <footer className="bg-white border-t py-6 text-center text-muted-foreground">
-        <p>&copy; {new Date().getFullYear()} Madrasa Result Hub. All rights reserved.</p>
-        <Button variant="link" className="text-xs mt-2" onClick={() => window.location.href='/admin/login'}>
+        <p>&copy; {new Date().getFullYear()} Noorul Huda Madrassa. All rights reserved.</p>
+        <Button variant="link" className="text-xs mt-2" onClick={() => window.location.href = '/admin/login'}>
           Admin Access
         </Button>
       </footer>

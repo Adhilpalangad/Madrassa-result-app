@@ -1,37 +1,35 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
   DialogFooter,
   DialogDescription
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { 
-  Plus, 
-  Trash2, 
-  Save, 
-  User, 
-  FileText, 
-  BookOpen, 
-  Percent, 
-  ToggleLeft 
+import {
+  Plus,
+  Trash2,
+  Save,
+  User,
+  FileText,
+  BookOpen,
+  Percent,
 } from "lucide-react";
-import { doc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -49,7 +47,7 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
   const [attendance, setAttendance] = useState("0");
   const [eligible, setEligible] = useState(true);
   const [published, setPublished] = useState(false);
-  const [subjects, setSubjects] = useState<any[]>([{ subjectName: "", marks: "" }]);
+  const [subjects, setSubjects] = useState<any[]>([{ subjectName: "", marks: "", totalMarks: "" }]);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -61,7 +59,7 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
       setAttendance(student.attendance.toString());
       setEligible(student.eligible);
       setPublished(student.published);
-      setSubjects(student.subjects || [{ subjectName: "", marks: "" }]);
+      setSubjects(student.subjects || [{ subjectName: "", marks: "", totalMarks: "" }]);
     } else {
       setName("");
       setRegisterNumber("");
@@ -69,12 +67,12 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
       setAttendance("0");
       setEligible(true);
       setPublished(false);
-      setSubjects([{ subjectName: "", marks: "" }]);
+      setSubjects([{ subjectName: "", marks: "", totalMarks: "" }]);
     }
   }, [student, open]);
 
   const addSubject = () => {
-    setSubjects([...subjects, { subjectName: "", marks: "" }]);
+    setSubjects([...subjects, { subjectName: "", marks: "", totalMarks: "" }]);
   };
 
   const removeSubject = (index: number) => {
@@ -138,40 +136,64 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
           <ScrollArea className="flex-1 px-6 py-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Left column */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2"><User className="w-4 h-4" /> Student Full Name</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ahmad Ali" required />
+                  <Label className="flex items-center gap-2">
+                    <User className="w-4 h-4" /> Student Full Name
+                  </Label>
+                  <Input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Ahmad Ali"
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2"><FileText className="w-4 h-4" /> Register Number (Unique ID)</Label>
-                  <Input 
-                    value={registerNumber} 
-                    onChange={(e) => setRegisterNumber(e.target.value)} 
-                    placeholder="e.g. REG-2024-001" 
-                    required 
+                  <Label className="flex items-center gap-2">
+                    <FileText className="w-4 h-4" /> Register Number (Unique ID)
+                  </Label>
+                  <Input
+                    value={registerNumber}
+                    onChange={(e) => setRegisterNumber(e.target.value)}
+                    placeholder="e.g. REG-2024-001"
+                    required
                     disabled={!!student}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2"><BookOpen className="w-4 h-4" /> Class</Label>
+                  <Label className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4" /> Class
+                  </Label>
                   <Select value={className} onValueChange={setClassName}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select Class" />
                     </SelectTrigger>
                     <SelectContent>
                       {Array.from({ length: 12 }, (_, i) => (
-                        <SelectItem key={i + 1} value={(i + 1).toString()}>Class {i + 1}</SelectItem>
+                        <SelectItem key={i + 1} value={(i + 1).toString()}>
+                          Class {i + 1}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
+              {/* Right column */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2"><Percent className="w-4 h-4" /> Attendance (%)</Label>
-                  <Input type="number" value={attendance} onChange={(e) => setAttendance(e.target.value)} placeholder="0-100" min="0" max="100" />
+                  <Label className="flex items-center gap-2">
+                    <Percent className="w-4 h-4" /> Attendance (%)
+                  </Label>
+                  <Input
+                    type="number"
+                    value={attendance}
+                    onChange={(e) => setAttendance(e.target.value)}
+                    placeholder="0-100"
+                    min="0"
+                    max="100"
+                  />
                 </div>
                 <div className="flex items-center justify-between p-3 border rounded-lg">
                   <div className="space-y-0.5">
@@ -190,36 +212,64 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
               </div>
             </div>
 
+            {/* Subjects section */}
             <div className="mt-8 space-y-4">
               <div className="flex justify-between items-center border-b pb-2">
-                <h3 className="font-bold text-lg flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary" /> Subjects & Marks</h3>
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-primary" /> Subjects & Marks
+                </h3>
                 <Button type="button" variant="outline" size="sm" onClick={addSubject} className="h-8">
                   <Plus className="w-4 h-4 mr-1" /> Add Subject
                 </Button>
               </div>
 
               <div className="space-y-3">
+                {/* Column headers */}
+                <div className="flex gap-3 px-1">
+                  <div className="flex-1">
+                    <span className="text-xs font-medium text-muted-foreground">Subject Name</span>
+                  </div>
+                  <div className="w-24">
+                    <span className="text-xs font-medium text-muted-foreground">Marks Scored</span>
+                  </div>
+                  <div className="w-24">
+                    <span className="text-xs font-medium text-muted-foreground">Total Marks</span>
+                  </div>
+                  <div className="w-9" />
+                </div>
+
                 {subjects.map((sub, idx) => (
-                  <div key={idx} className="flex gap-3 animate-in fade-in slide-in-from-left-2 duration-200">
+                  <div
+                    key={idx}
+                    className="flex gap-3 animate-in fade-in slide-in-from-left-2 duration-200"
+                  >
                     <div className="flex-1">
-                      <Input 
-                        placeholder="Subject Name (e.g. Quran)" 
-                        value={sub.subjectName} 
+                      <Input
+                        placeholder="e.g. Mathematics"
+                        value={sub.subjectName}
                         onChange={(e) => updateSubject(idx, "subjectName", e.target.value)}
                       />
                     </div>
                     <div className="w-24">
-                      <Input 
-                        type="number" 
-                        placeholder="Marks" 
-                        value={sub.marks} 
+                      <Input
+                        type="number"
+                        placeholder="e.g. 45"
+                        value={sub.marks}
                         onChange={(e) => updateSubject(idx, "marks", e.target.value)}
                       />
                     </div>
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="icon" 
+                    <div className="w-24">
+                      <Input
+                        type="number"
+                        placeholder="e.g. 100"
+                        value={sub.totalMarks ?? ""}
+                        onChange={(e) => updateSubject(idx, "totalMarks", e.target.value)}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => removeSubject(idx)}
                       disabled={subjects.length === 1}
                       className="text-destructive hover:bg-destructive/10"
@@ -233,8 +283,14 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
           </ScrollArea>
 
           <DialogFooter className="p-6 bg-muted/20 border-t">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" className="bg-primary hover:bg-primary/90 shadow-md min-w-[120px]" disabled={loading}>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="bg-primary hover:bg-primary/90 shadow-md min-w-[120px]"
+              disabled={loading}
+            >
               {loading ? "Saving..." : <><Save className="w-4 h-4 mr-2" /> Save Result</>}
             </Button>
           </DialogFooter>

@@ -1,10 +1,10 @@
 
-import type {Metadata} from 'next';
+import type { Metadata } from 'next';
 import './globals.css';
-import {Toaster} from '@/components/ui/toaster';
+import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'Madrasa Result Hub',
+  title: 'Noorul Huda Madrassa',
   description: 'Clean and modern Madrasa result publishing portal.',
 };
 

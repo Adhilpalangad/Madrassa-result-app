@@ -1,14 +1,17 @@
-
 "use client";
 
-import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Download, ArrowLeft, Printer, CheckCircle, XCircle } from "lucide-react";
-import html2canvas from "html2canvas";
+import { Download, ArrowLeft, CheckCircle, XCircle } from "lucide-react";
 import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+interface Subject {
+  subjectName: string;
+  marks: number;
+  totalMarks?: number;
+}
 
 interface ResultProps {
   result: {
@@ -17,34 +20,178 @@ interface ResultProps {
     className: string;
     attendance: number;
     eligible: boolean;
-    subjects: Array<{ subjectName: string; marks: number }>;
+    subjects: Subject[];
   };
   onReset: () => void;
 }
 
 export default function ResultViewer({ result, onReset }: ResultProps) {
-  const resultRef = useRef<HTMLDivElement>(null);
+  const totalObtained = result.subjects.reduce((sum, s) => sum + (Number(s.marks) || 0), 0);
+  const totalMaxMarks = result.subjects.reduce((sum, s) => sum + (Number(s.totalMarks) || 0), 0);
+  const percentage = totalMaxMarks > 0
+    ? ((totalObtained / totalMaxMarks) * 100).toFixed(1)
+    : "N/A";
 
-  const downloadPDF = async () => {
-    if (!resultRef.current) return;
-    
-    const canvas = await html2canvas(resultRef.current, {
-      scale: 2,
-      useCORS: true,
-      logging: false,
-      backgroundColor: "#ffffff"
+  const downloadPDF = () => {
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 25;
+    const col2 = pageW / 2 + 5;
+    const valOffset = 36;
+
+    const today = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit", month: "long", year: "numeric",
     });
-    
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF("p", "mm", "a4");
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+
+    // ── Title ───────────────────────────────────────────────────────
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(18);
+    pdf.setTextColor(20, 20, 20);
+    pdf.text("Noorul Huda Madrassa", pageW / 2, 24, { align: "center" });
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9);
+    pdf.setTextColor(130, 130, 130);
+    pdf.text("Academic Performance Report", pageW / 2, 31, { align: "center" });
+
+    pdf.setDrawColor(200, 200, 200);
+    pdf.setLineWidth(0.3);
+    pdf.line(margin, 37, pageW - margin, 37);
+
+    // ── Student Info ────────────────────────────────────────────────
+    let y = 47;
+
+    const drawRow = (
+      l1: string, v1: string,
+      l2: string, v2: string,
+      rowY: number
+    ) => {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(130, 130, 130);
+      pdf.text(l1, margin, rowY);
+      pdf.text(l2, col2, rowY);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(20, 20, 20);
+      pdf.text(v1, margin + valOffset, rowY);
+      pdf.text(v2, col2 + valOffset, rowY);
+    };
+
+    drawRow("Student Name", result.name, "Register No.", result.registerNumber, y);
+    y += 10;
+    drawRow("Class", `Class ${result.className}`, "Attendance", `${result.attendance}%`, y);
+
+    // ── Table label ─────────────────────────────────────────────────
+    y += 16;
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(100, 100, 100);
+    pdf.text("SUBJECT MARKS", margin, y);
+    y += 4;
+
+    // ── Marks Table ─────────────────────────────────────────────────
+    autoTable(pdf, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      head: [["No", "Subject", "Marks", "Total", "Out of"]],
+      body: result.subjects.map((s, i) => [
+        (i + 1).toString(),
+        s.subjectName,
+        s.marks.toString(),
+        (Number(s.totalMarks) || 0).toString(),
+        `${s.marks} / ${Number(s.totalMarks) || "-"}`,
+      ]),
+      foot: [[
+        "",
+        "Grand Total",
+        totalObtained.toString(),
+        totalMaxMarks.toString(),
+        `${totalObtained} / ${totalMaxMarks}`,
+      ]],
+      styles: {
+        font: "helvetica",
+        fontSize: 9.5,
+        cellPadding: { top: 5, bottom: 5, left: 6, right: 6 },
+        textColor: [30, 30, 30],
+        lineColor: [215, 215, 215],
+        lineWidth: 0.25,
+        fillColor: [255, 255, 255],
+      },
+      headStyles: {
+        fillColor: [35, 35, 35],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+        fontSize: 9,
+        lineWidth: 0,
+      },
+      footStyles: {
+        fillColor: [245, 245, 245],
+        textColor: [20, 20, 20],
+        fontStyle: "bold",
+        fontSize: 10,
+        lineWidth: 0,
+      },
+      alternateRowStyles: {
+        fillColor: [251, 251, 251],
+      },
+      columnStyles: {
+        0: { cellWidth: 14, halign: "center" },
+        1: { cellWidth: "auto" },
+        2: { cellWidth: 24, halign: "center" },
+        3: { cellWidth: 24, halign: "center" },
+        4: { cellWidth: 30, halign: "center" },
+      },
+    });
+
+    // ── Summary ─────────────────────────────────────────────────────
+    y = (pdf as any).lastAutoTable.finalY + 10;
+
+    pdf.setDrawColor(210, 210, 210);
+    pdf.setLineWidth(0.25);
+    pdf.line(margin, y, pageW - margin, y);
+    y += 9;
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(130, 130, 130);
+    pdf.text("Overall Percentage", margin, y);
+    pdf.text("Eligibility", col2, y);
+
+    y += 7;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.setTextColor(20, 20, 20);
+    pdf.text(percentage !== "N/A" ? `${percentage}%` : "N/A", margin, y);
+
+    pdf.setFontSize(11);
+    if (result.eligible) {
+      pdf.setTextColor(30, 120, 60);
+      pdf.text("Eligible for Higher Studies", col2, y);
+    } else {
+      pdf.setTextColor(180, 40, 40);
+      pdf.text("Not Eligible", col2, y);
+    }
+
+    // ── Footer ──────────────────────────────────────────────────────
+    pdf.setDrawColor(210, 210, 210);
+    pdf.setLineWidth(0.25);
+    pdf.line(margin, pageH - 16, pageW - margin, pageH - 16);
+
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(160, 160, 160);
+    pdf.text(
+      `Computer-generated report. No signature required.   |   Issued: ${today}`,
+      pageW / 2,
+      pageH - 10,
+      { align: "center" }
+    );
+
     pdf.save(`Result_${result.registerNumber}.pdf`);
   };
-
-  const totalMarks = result.subjects.reduce((sum, s) => sum + (Number(s.marks) || 0), 0);
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -52,16 +199,14 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
         <Button variant="outline" onClick={onReset} className="flex items-center gap-2">
           <ArrowLeft className="w-4 h-4" /> Back to Search
         </Button>
-        <div className="flex gap-2">
-          <Button onClick={downloadPDF} className="flex items-center gap-2 bg-primary hover:bg-primary/90">
-            <Download className="w-4 h-4" /> Download PDF
-          </Button>
-        </div>
+        <Button onClick={downloadPDF} className="flex items-center gap-2 bg-primary hover:bg-primary/90">
+          <Download className="w-4 h-4" /> Download PDF
+        </Button>
       </div>
 
-      <div ref={resultRef} className="bg-white p-6 md:p-10 rounded-xl shadow-2xl border-4 border-primary/20">
+      <div className="bg-white p-6 md:p-10 rounded-xl shadow-2xl border-4 border-primary/20">
         <div className="text-center space-y-2 mb-8 pb-6 border-b-2 border-dashed border-muted">
-          <h2 className="text-3xl font-bold text-primary uppercase tracking-wider">Madrasa Result Hub</h2>
+          <h2 className="text-3xl font-bold text-primary uppercase tracking-wider">Noorul Huda Madrassa</h2>
           <p className="text-muted-foreground font-medium">Academic Performance Report</p>
         </div>
 
@@ -90,30 +235,58 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
           </div>
         </div>
 
+        {/* Subjects Table */}
         <div className="rounded-lg border shadow-sm overflow-hidden mb-8">
           <Table>
             <TableHeader className="bg-primary/5">
               <TableRow>
                 <TableHead className="font-bold text-primary">Subject Name</TableHead>
-                <TableHead className="text-right font-bold text-primary">Marks Obtained</TableHead>
+                <TableHead className="text-center font-bold text-primary">Marks Obtained</TableHead>
+                <TableHead className="text-center font-bold text-primary">Total Marks</TableHead>
+                <TableHead className="text-center font-bold text-primary">Score</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {result.subjects.map((sub, idx) => (
                 <TableRow key={idx}>
                   <TableCell className="font-medium">{sub.subjectName}</TableCell>
-                  <TableCell className="text-right font-bold text-lg">{sub.marks}</TableCell>
+                  <TableCell className="text-center font-bold text-lg">{sub.marks}</TableCell>
+                  <TableCell className="text-center text-muted-foreground">
+                    {sub.totalMarks ?? "-"}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <span className="font-semibold text-primary">
+                      {sub.marks} / {sub.totalMarks ?? "-"}
+                    </span>
+                  </TableCell>
                 </TableRow>
               ))}
+              {/* Grand Total row */}
               <TableRow className="bg-muted/30">
                 <TableCell className="font-bold text-primary">Grand Total</TableCell>
-                <TableCell className="text-right font-bold text-2xl text-primary">{totalMarks}</TableCell>
+                <TableCell className="text-center font-bold text-2xl text-primary">
+                  {totalObtained}
+                </TableCell>
+                <TableCell className="text-center font-bold text-muted-foreground">
+                  {totalMaxMarks}
+                </TableCell>
+                <TableCell className="text-center font-bold text-xl text-primary">
+                  {totalObtained} / {totalMaxMarks}
+                </TableCell>
               </TableRow>
             </TableBody>
           </Table>
         </div>
 
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-6 border-t-2 border-dashed border-muted">
+          {/* Percentage */}
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-muted-foreground">Overall Percentage:</span>
+            <span className="text-2xl font-bold text-primary">
+              {percentage !== "N/A" ? `${percentage}%` : "N/A"}
+            </span>
+          </div>
+          {/* Eligibility */}
           <div className="flex items-center gap-3">
             <span className="font-bold text-muted-foreground">Eligibility Status:</span>
             {result.eligible ? (

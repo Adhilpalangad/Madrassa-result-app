@@ -1,4 +1,4 @@
-# **App Name**: Madrasa Result Hub
+# **App Name**: Noorul Huda Madrassa
 
 ## Core Features:
 
