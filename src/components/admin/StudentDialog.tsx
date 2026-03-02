@@ -44,7 +44,8 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
   const [name, setName] = useState("");
   const [registerNumber, setRegisterNumber] = useState("");
   const [className, setClassName] = useState("1");
-  const [attendance, setAttendance] = useState("0");
+  const [attendedDays, setAttendedDays] = useState("0");
+  const [totalDays, setTotalDays] = useState("0");
   const [eligible, setEligible] = useState(true);
   const [published, setPublished] = useState(false);
   const [subjects, setSubjects] = useState<any[]>([{ subjectName: "", marks: "", totalMarks: "" }]);
@@ -56,7 +57,8 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
       setName(student.name);
       setRegisterNumber(student.registerNumber);
       setClassName(student.className);
-      setAttendance(student.attendance.toString());
+      setAttendedDays(student.attendedDays?.toString() || "0");
+      setTotalDays(student.totalDays?.toString() || "0");
       setEligible(student.eligible);
       setPublished(student.published);
       setSubjects(student.subjects || [{ subjectName: "", marks: "", totalMarks: "" }]);
@@ -64,7 +66,8 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
       setName("");
       setRegisterNumber("");
       setClassName("1");
-      setAttendance("0");
+      setAttendedDays("0");
+      setTotalDays("0");
       setEligible(true);
       setPublished(false);
       setSubjects([{ subjectName: "", marks: "", totalMarks: "" }]);
@@ -88,17 +91,31 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!name || !registerNumber) {
-      toast({ variant: "destructive", title: "Missing fields", description: "Name and Register Number are required." });
+      toast({
+        variant: "destructive",
+        title: "Missing fields",
+        description: "Name and Register Number are required."
+      });
       return;
     }
 
+    // ✅ CALCULATE HERE
+    const calculatedAttendance =
+      Number(totalDays) > 0
+        ? (Number(attendedDays) / Number(totalDays)) * 100
+        : 0;
+
     setLoading(true);
+
     const data = {
       name,
       registerNumber,
       className,
-      attendance: Number(attendance),
+      attendedDays: Number(attendedDays),
+      totalDays: Number(totalDays),
+      attendance: Number(calculatedAttendance.toFixed(2)), // now it works
       eligible,
       published,
       subjects: subjects.filter(s => s.subjectName.trim() !== ""),
@@ -107,14 +124,20 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
 
     try {
       await setDoc(doc(db, "students", registerNumber), data, { merge: true });
+
       toast({
         title: student ? "Result Updated" : "Result Added",
         description: `Academic record for ${name} has been saved.`,
       });
+
       setOpen(false);
     } catch (error) {
       console.error("Save error:", error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to save result." });
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to save result."
+      });
     } finally {
       setLoading(false);
     }
@@ -183,17 +206,37 @@ export default function StudentDialog({ open, setOpen, student }: StudentDialogP
               {/* Right column */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2">
-                    <Percent className="w-4 h-4" /> Attendance (%)
-                  </Label>
-                  <Input
-                    type="number"
-                    value={attendance}
-                    onChange={(e) => setAttendance(e.target.value)}
-                    placeholder="0-100"
-                    min="0"
-                    max="100"
-                  />
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Percent className="w-4 h-4" /> Attendance Details
+                    </Label>
+
+                    <div className="flex gap-3">
+                      <Input
+                        type="number"
+                        value={attendedDays}
+                        onChange={(e) => setAttendedDays(e.target.value)}
+                        placeholder="Attended Days"
+                        min="0"
+                      />
+                      <Input
+                        type="number"
+                        value={totalDays}
+                        onChange={(e) => setTotalDays(e.target.value)}
+                        placeholder="Total Days"
+                        min="0"
+                      />
+                    </div>
+
+                    {Number(totalDays) > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Attendance Percentage:{" "}
+                        <span className="font-semibold text-primary">
+                          {((Number(attendedDays) / Number(totalDays)) * 100).toFixed(2)}%
+                        </span>
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between p-3 border rounded-lg">
                   <div className="space-y-0.5">

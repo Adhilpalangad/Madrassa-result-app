@@ -25,12 +25,31 @@ interface ResultProps {
   onReset: () => void;
 }
 
+function getGrade(marks: number): string {
+  if (marks >= 45) return "A+";
+  if (marks >= 40) return "A";
+  if (marks >= 35) return "B+";
+  if (marks >= 30) return "B";
+  if (marks >= 25) return "C+";
+  if (marks >= 20) return "C";
+  if (marks >= 18) return "D+";
+  return "D";
+}
+
+function isPassed(marks: number): boolean {
+  // D+ (18) and above is pass
+  return marks >= 18;
+}
+
 export default function ResultViewer({ result, onReset }: ResultProps) {
   const totalObtained = result.subjects.reduce((sum, s) => sum + (Number(s.marks) || 0), 0);
   const totalMaxMarks = result.subjects.reduce((sum, s) => sum + (Number(s.totalMarks) || 0), 0);
   const percentage = totalMaxMarks > 0
     ? ((totalObtained / totalMaxMarks) * 100).toFixed(1)
     : "N/A";
+
+  // Overall pass: all subjects must be passed (D+ and above)
+  const overallPassed = result.subjects.every((s) => isPassed(Number(s.marks) || 0));
 
   const downloadPDF = () => {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -95,20 +114,25 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     autoTable(pdf, {
       startY: y,
       margin: { left: margin, right: margin },
-      head: [["No", "Subject", "Marks", "Total", "Out of"]],
-      body: result.subjects.map((s, i) => [
-        (i + 1).toString(),
-        s.subjectName,
-        s.marks.toString(),
-        (Number(s.totalMarks) || 0).toString(),
-        `${s.marks} / ${Number(s.totalMarks) || "-"}`,
-      ]),
+      head: [["No", "Subject", "Marks", "Total", "Grade"]],
+      body: result.subjects.map((s, i) => {
+        const marks = Number(s.marks) || 0;
+        const grade = getGrade(marks);
+        const passed = isPassed(marks);
+        return [
+          (i + 1).toString(),
+          s.subjectName,
+          marks.toString(),
+          (Number(s.totalMarks) || 0).toString(),
+          grade + (passed ? "" : " ✗"),
+        ];
+      }),
       foot: [[
         "",
         "Grand Total",
         totalObtained.toString(),
         totalMaxMarks.toString(),
-        `${totalObtained} / ${totalMaxMarks}`,
+        overallPassed ? "PASS" : "FAIL",
       ]],
       styles: {
         font: "helvetica",
@@ -128,7 +152,7 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
       },
       footStyles: {
         fillColor: [245, 245, 245],
-        textColor: [20, 20, 20],
+        textColor: overallPassed ? [30, 120, 60] : [180, 40, 40],
         fontStyle: "bold",
         fontSize: 10,
         lineWidth: 0,
@@ -145,8 +169,19 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
       },
     });
 
+    // ── Grade Legend ─────────────────────────────────────────────────
+    y = (pdf as any).lastAutoTable.finalY + 6;
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(130, 130, 130);
+    pdf.text(
+      "Grade Scale: A+(45-50)  A(40-44)  B+(35-39)  B(30-34)  C+(25-29)  C(20-24)  D+(18-19)  D(01-17)   |   D+ and above = Pass",
+      margin,
+      y
+    );
+
     // ── Summary ─────────────────────────────────────────────────────
-    y = (pdf as any).lastAutoTable.finalY + 10;
+    y += 10;
 
     pdf.setDrawColor(210, 210, 210);
     pdf.setLineWidth(0.25);
@@ -157,7 +192,7 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     pdf.setFontSize(8.5);
     pdf.setTextColor(130, 130, 130);
     pdf.text("Overall Percentage", margin, y);
-    pdf.text("Eligibility", col2, y);
+    pdf.text("Result", col2, y);
 
     y += 7;
 
@@ -167,32 +202,53 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     pdf.text(percentage !== "N/A" ? `${percentage}%` : "N/A", margin, y);
 
     pdf.setFontSize(11);
-    if (result.eligible) {
+    if (overallPassed) {
       pdf.setTextColor(30, 120, 60);
-      pdf.text("Eligible for Higher Studies", col2, y);
+      pdf.text("PASS", col2, y);
     } else {
       pdf.setTextColor(180, 40, 40);
-      pdf.text("Not Eligible", col2, y);
+      pdf.text("FAIL", col2, y);
     }
 
-    // ── Footer ──────────────────────────────────────────────────────
-    pdf.setDrawColor(210, 210, 210);
-    pdf.setLineWidth(0.25);
-    pdf.line(margin, pageH - 16, pageW - margin, pageH - 16);
+    // ── Signature ──────────────────────────────────────────────────
+    const sigY = pageH - 28;
 
-    pdf.setFont("helvetica", "italic");
-    pdf.setFontSize(7.5);
-    pdf.setTextColor(160, 160, 160);
-    pdf.text(
-      `Computer-generated report. No signature required.   |   Issued: ${today}`,
-      pageW / 2,
-      pageH - 10,
-      { align: "center" }
-    );
+    // Load image
+    const img = new Image();
+    img.src = "signature.png"; // Ensure this path is correct and the image is accessible
 
-    pdf.save(`Result_${result.registerNumber}.pdf`);
-  };
+    img.onload = () => {
+      const imgWidth = 35;   // adjust size here
+      const imgHeight = 12;  // adjust height here
 
+      // Draw image slightly above line
+      pdf.addImage(
+        img,
+        "PNG",
+        margin + 5,       // small left padding
+        sigY - imgHeight + 2,
+        imgWidth,
+        imgHeight
+      );
+
+      // Draw signature line
+      pdf.setDrawColor(100, 100, 100);
+      pdf.setLineWidth(0.3);
+      pdf.line(margin, sigY, margin + 50, sigY);
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(9);
+      pdf.setTextColor(20, 20, 20);
+      pdf.text("RAHEEM FAISY", margin, sigY + 5);
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.setTextColor(100, 100, 100);
+      pdf.text("Authorised Signatory", margin, sigY + 10);
+
+      pdf.save(`Result_${result.registerNumber}.pdf`);
+    };
+  }
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-center gap-4">
@@ -236,31 +292,39 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
         </div>
 
         {/* Subjects Table */}
-        <div className="rounded-lg border shadow-sm overflow-hidden mb-8">
+        <div className="rounded-lg border shadow-sm overflow-hidden mb-4">
           <Table>
             <TableHeader className="bg-primary/5">
               <TableRow>
                 <TableHead className="font-bold text-primary">Subject Name</TableHead>
                 <TableHead className="text-center font-bold text-primary">Marks Obtained</TableHead>
                 <TableHead className="text-center font-bold text-primary">Total Marks</TableHead>
-                <TableHead className="text-center font-bold text-primary">Score</TableHead>
+                <TableHead className="text-center font-bold text-primary">Grade</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {result.subjects.map((sub, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className="font-medium">{sub.subjectName}</TableCell>
-                  <TableCell className="text-center font-bold text-lg">{sub.marks}</TableCell>
-                  <TableCell className="text-center text-muted-foreground">
-                    {sub.totalMarks ?? "-"}
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <span className="font-semibold text-primary">
-                      {sub.marks} / {sub.totalMarks ?? "-"}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {result.subjects.map((sub, idx) => {
+                const marks = Number(sub.marks) || 0;
+                const grade = getGrade(marks);
+                const passed = isPassed(marks);
+                return (
+                  <TableRow key={idx}>
+                    <TableCell className="font-medium">{sub.subjectName}</TableCell>
+                    <TableCell className="text-center font-bold text-lg">{sub.marks}</TableCell>
+                    <TableCell className="text-center text-muted-foreground">
+                      {sub.totalMarks ?? "-"}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <span className={`font-bold text-lg ${passed ? "text-primary" : "text-destructive"}`}>
+                        {grade}
+                      </span>
+                      {!passed && (
+                        <span className="ml-1 text-xs text-destructive font-semibold"></span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {/* Grand Total row */}
               <TableRow className="bg-muted/30">
                 <TableCell className="font-bold text-primary">Grand Total</TableCell>
@@ -270,13 +334,22 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
                 <TableCell className="text-center font-bold text-muted-foreground">
                   {totalMaxMarks}
                 </TableCell>
-                <TableCell className="text-center font-bold text-xl text-primary">
-                  {totalObtained} / {totalMaxMarks}
+                <TableCell className="text-center font-bold text-xl">
+                  {overallPassed
+                    ? <span className="text-green-600">PASS</span>
+                    : <span className="text-destructive">FAIL</span>
+                  }
                 </TableCell>
               </TableRow>
             </TableBody>
           </Table>
         </div>
+
+        {/* Grade Scale Note */}
+        <p className="text-xs text-muted-foreground italic mb-6 px-1">
+          Grade Scale: A+(45–50) · A(40–44) · B+(35–39) · B(30–34) · C+(25–29) · C(20–24) · D+(18–19) · D(01–17)
+          &nbsp;&nbsp;|&nbsp;&nbsp; <strong>D+ and above is considered Passed</strong>
+        </p>
 
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-6 border-t-2 border-dashed border-muted">
           {/* Percentage */}
@@ -286,16 +359,16 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
               {percentage !== "N/A" ? `${percentage}%` : "N/A"}
             </span>
           </div>
-          {/* Eligibility */}
+          {/* Pass/Fail Status */}
           <div className="flex items-center gap-3">
-            <span className="font-bold text-muted-foreground">Eligibility Status:</span>
-            {result.eligible ? (
-              <div className="flex items-center gap-2 text-green-600 font-bold">
-                <CheckCircle className="w-5 h-5" /> Eligible for Higher Studies
+            <span className="font-bold text-muted-foreground">Result:</span>
+            {overallPassed ? (
+              <div className="flex items-center gap-2 text-green-600 font-bold text-lg">
+                <CheckCircle className="w-5 h-5" /> PASS
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-destructive font-bold">
-                <XCircle className="w-5 h-5" /> Not Eligible
+              <div className="flex items-center gap-2 text-destructive font-bold text-lg">
+                <XCircle className="w-5 h-5" /> FAIL
               </div>
             )}
           </div>
