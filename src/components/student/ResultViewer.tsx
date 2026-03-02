@@ -64,19 +64,26 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     });
 
     // ── Title ───────────────────────────────────────────────────────
+    // ── Title ───────────────────────────────────────────────────────
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(18);
     pdf.setTextColor(20, 20, 20);
-    pdf.text("Noorul Huda Madrassa", pageW / 2, 24, { align: "center" });
+    pdf.text("Noorul Huda Madrassa", pageW / 2, 22, { align: "center" });
 
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(9);
-    pdf.setTextColor(130, 130, 130);
-    pdf.text("Academic Performance Report", pageW / 2, 31, { align: "center" });
+    pdf.setFontSize(10);
+    pdf.setTextColor(90, 90, 90);
+    pdf.text("Pannikkottur (Po), Palangad", pageW / 2, 29, { align: "center" });
 
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.setTextColor(60, 60, 60);
+    pdf.text("Public Examination Result - 2026", pageW / 2, 36, { align: "center" });
+
+    // Divider line
     pdf.setDrawColor(200, 200, 200);
     pdf.setLineWidth(0.3);
-    pdf.line(margin, 37, pageW - margin, 37);
+    pdf.line(margin, 42, pageW - margin, 42);
 
     // ── Student Info ────────────────────────────────────────────────
     let y = 47;
@@ -213,38 +220,47 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     // ── Signature ──────────────────────────────────────────────────
     const sigY = pageH - 28;
 
-    // Load image
     const img = new Image();
-    img.src = "signature.png"; // Ensure this path is correct and the image is accessible
+    img.src = "/signature.png"; // make sure it's inside /public
 
     img.onload = () => {
-      const imgWidth = 35;   // adjust size here
-      const imgHeight = 12;  // adjust height here
+      const imgWidth = 35;
+      const imgHeight = 12;
 
-      // Draw image slightly above line
+      // ✅ RIGHT SIDE POSITION
+      const rightX = pageW - margin - imgWidth - 5;
+
+      // Draw image
       pdf.addImage(
         img,
         "PNG",
-        margin + 5,       // small left padding
+        rightX,
         sigY - imgHeight + 2,
         imgWidth,
         imgHeight
       );
 
-      // Draw signature line
+      // Draw signature line (right side)
       pdf.setDrawColor(100, 100, 100);
       pdf.setLineWidth(0.3);
-      pdf.line(margin, sigY, margin + 50, sigY);
+      pdf.line(
+        pageW - margin - 50,
+        sigY,
+        pageW - margin,
+        sigY
+      );
 
+      // Name
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
       pdf.setTextColor(20, 20, 20);
-      pdf.text("RAHEEM FAISY", margin, sigY + 5);
+      pdf.text("RAHEEM FAISY", pageW - margin - 50, sigY + 5);
 
+      // Role
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(100, 100, 100);
-      pdf.text("Authorised Signatory", margin, sigY + 10);
+      pdf.text("Sadar Muallim Noorul Huda Madrassa Palangad", pageW - margin - 50, sigY + 10);
 
       pdf.save(`Result_${result.registerNumber}.pdf`);
     };
