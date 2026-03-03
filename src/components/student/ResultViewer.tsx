@@ -37,7 +37,6 @@ function getGrade(marks: number): string {
 }
 
 function isPassed(marks: number): boolean {
-  // D+ (18) and above is pass
   return marks >= 18;
 }
 
@@ -48,8 +47,18 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     ? ((totalObtained / totalMaxMarks) * 100).toFixed(1)
     : "N/A";
 
-  // Overall pass: all subjects must be passed (D+ and above)
   const overallPassed = result.subjects.every((s) => isPassed(Number(s.marks) || 0));
+
+  // ── Primary brand color (matches Tailwind "primary" green used on website) ──
+  // Using a deep green: rgb(22, 101, 52) — green-800 equivalent
+  const PRIMARY = [22, 101, 52] as [number, number, number]; // deep green
+  const PRIMARY_LIGHT = [240, 253, 244] as [number, number, number]; // green-50
+  const PRIMARY_MID = [187, 247, 208] as [number, number, number]; // green-200
+  const PASS_GREEN = [21, 128, 61] as [number, number, number]; // green-700
+  const FAIL_RED = [180, 40, 40] as [number, number, number];
+  const TEXT_DARK = [20, 20, 20] as [number, number, number];
+  const TEXT_MUTED = [100, 100, 100] as [number, number, number];
+  const BORDER = [187, 247, 208] as [number, number, number]; // green-200
 
   const downloadPDF = () => {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -59,34 +68,41 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     const col2 = pageW / 2 + 5;
     const valOffset = 36;
 
-    const today = new Date().toLocaleDateString("en-GB", {
-      day: "2-digit", month: "long", year: "numeric",
-    });
+    // ── Header background band ───────────────────────────────────────
+    pdf.setFillColor(...PRIMARY);
+    pdf.rect(0, 0, pageW, 48, "F");
 
-    // ── Title ───────────────────────────────────────────────────────
-    // ── Title ───────────────────────────────────────────────────────
+    // ── Institution Name ─────────────────────────────────────────────
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(18);
-    pdf.setTextColor(20, 20, 20);
-    pdf.text("Noorul Huda Madrassa", pageW / 2, 22, { align: "center" });
+    pdf.setTextColor(255, 255, 255);
+    pdf.text("Noorul Huda Madrassa", pageW / 2, 16, { align: "center" });
 
+    // ── Address & Reg No ─────────────────────────────────────────────
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(10);
-    pdf.setTextColor(90, 90, 90);
-    pdf.text("Pannikkottur (Po), Palangad", pageW / 2, 29, { align: "center" });
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(187, 247, 208); // green-200
+    pdf.text("Palangad, Pannikkottur (Po)  |  Reg. No: 5287", pageW / 2, 24, { align: "center" });
 
+    // ── Sub-title ────────────────────────────────────────────────────
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
-    pdf.setTextColor(60, 60, 60);
-    pdf.text("Public Examination Result - 2026", pageW / 2, 36, { align: "center" });
+    pdf.setTextColor(255, 255, 255);
+    pdf.text("Public Examination Result - 2026", pageW / 2, 33, { align: "center" });
 
-    // Divider line
-    pdf.setDrawColor(200, 200, 200);
-    pdf.setLineWidth(0.3);
-    pdf.line(margin, 42, pageW - margin, 42);
+    // Thin accent line at bottom of header
+    pdf.setDrawColor(...PRIMARY_MID);
+    pdf.setLineWidth(0.5);
+    pdf.line(margin, 40, pageW - margin, 40);
 
     // ── Student Info ────────────────────────────────────────────────
-    let y = 47;
+    let y = 58;
+
+    // Info card background
+    pdf.setFillColor(...PRIMARY_LIGHT);
+    pdf.setDrawColor(...BORDER);
+    pdf.setLineWidth(0.3);
+    pdf.roundedRect(margin - 4, y - 7, pageW - (margin - 4) * 2, 26, 2, 2, "FD");
 
     const drawRow = (
       l1: string, v1: string,
@@ -94,28 +110,33 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
       rowY: number
     ) => {
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(130, 130, 130);
+      pdf.setFontSize(8);
+      pdf.setTextColor(...TEXT_MUTED);
       pdf.text(l1, margin, rowY);
       pdf.text(l2, col2, rowY);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9.5);
-      pdf.setTextColor(20, 20, 20);
+      pdf.setTextColor(...TEXT_DARK);
       pdf.text(v1, margin + valOffset, rowY);
       pdf.text(v2, col2 + valOffset, rowY);
     };
 
     drawRow("Student Name", result.name, "Register No.", result.registerNumber, y);
-    y += 10;
+    y += 11;
     drawRow("Class", `Class ${result.className}`, "Attendance", `${result.attendance}%`, y);
 
     // ── Table label ─────────────────────────────────────────────────
     y += 16;
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(100, 100, 100);
+    pdf.setFontSize(8);
+    pdf.setTextColor(...PRIMARY);
     pdf.text("SUBJECT MARKS", margin, y);
-    y += 4;
+
+    // small green underline
+    pdf.setDrawColor(...PRIMARY);
+    pdf.setLineWidth(0.5);
+    pdf.line(margin, y + 1.5, margin + 30, y + 1.5);
+    y += 5;
 
     // ── Marks Table ─────────────────────────────────────────────────
     autoTable(pdf, {
@@ -145,27 +166,27 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
         font: "helvetica",
         fontSize: 9.5,
         cellPadding: { top: 5, bottom: 5, left: 6, right: 6 },
-        textColor: [30, 30, 30],
-        lineColor: [215, 215, 215],
+        textColor: TEXT_DARK,
+        lineColor: BORDER,
         lineWidth: 0.25,
         fillColor: [255, 255, 255],
       },
       headStyles: {
-        fillColor: [35, 35, 35],
+        fillColor: PRIMARY,
         textColor: [255, 255, 255],
         fontStyle: "bold",
         fontSize: 9,
         lineWidth: 0,
       },
       footStyles: {
-        fillColor: [245, 245, 245],
-        textColor: overallPassed ? [30, 120, 60] : [180, 40, 40],
+        fillColor: PRIMARY_LIGHT,
+        textColor: overallPassed ? PASS_GREEN : FAIL_RED,
         fontStyle: "bold",
         fontSize: 10,
         lineWidth: 0,
       },
       alternateRowStyles: {
-        fillColor: [251, 251, 251],
+        fillColor: [247, 254, 251], // very light green tint
       },
       columnStyles: {
         0: { cellWidth: 14, halign: "center" },
@@ -180,7 +201,7 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     y = (pdf as any).lastAutoTable.finalY + 6;
     pdf.setFont("helvetica", "italic");
     pdf.setFontSize(7.5);
-    pdf.setTextColor(130, 130, 130);
+    pdf.setTextColor(...TEXT_MUTED);
     pdf.text(
       "Grade Scale: A+(45-50)  A(40-44)  B+(35-39)  B(30-34)  C+(25-29)  C(20-24)  D+(18-19)  D(01-17)   |   D+ and above = Pass",
       margin,
@@ -190,14 +211,14 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     // ── Summary ─────────────────────────────────────────────────────
     y += 10;
 
-    pdf.setDrawColor(210, 210, 210);
-    pdf.setLineWidth(0.25);
+    pdf.setDrawColor(...BORDER);
+    pdf.setLineWidth(0.4);
     pdf.line(margin, y, pageW - margin, y);
     y += 9;
 
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8.5);
-    pdf.setTextColor(130, 130, 130);
+    pdf.setTextColor(...TEXT_MUTED);
     pdf.text("Overall Percentage", margin, y);
     pdf.text("Result", col2, y);
 
@@ -205,15 +226,15 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(14);
-    pdf.setTextColor(20, 20, 20);
+    pdf.setTextColor(...PRIMARY);
     pdf.text(percentage !== "N/A" ? `${percentage}%` : "N/A", margin, y);
 
     pdf.setFontSize(11);
     if (overallPassed) {
-      pdf.setTextColor(30, 120, 60);
+      pdf.setTextColor(...PASS_GREEN);
       pdf.text("PASS", col2, y);
     } else {
-      pdf.setTextColor(180, 40, 40);
+      pdf.setTextColor(...FAIL_RED);
       pdf.text("FAIL", col2, y);
     }
 
@@ -221,50 +242,33 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
     const sigY = pageH - 28;
 
     const img = new Image();
-    img.src = "/signature.png"; // make sure it's inside /public
+    img.src = "/signature.png";
 
     img.onload = () => {
       const imgWidth = 35;
       const imgHeight = 12;
-
-      // ✅ RIGHT SIDE POSITION
       const rightX = pageW - margin - imgWidth - 5;
 
-      // Draw image
-      pdf.addImage(
-        img,
-        "PNG",
-        rightX,
-        sigY - imgHeight + 2,
-        imgWidth,
-        imgHeight
-      );
+      pdf.addImage(img, "PNG", rightX, sigY - imgHeight + 2, imgWidth, imgHeight);
 
-      // Draw signature line (right side)
-      pdf.setDrawColor(100, 100, 100);
+      pdf.setDrawColor(...PRIMARY);
       pdf.setLineWidth(0.3);
-      pdf.line(
-        pageW - margin - 50,
-        sigY,
-        pageW - margin,
-        sigY
-      );
+      pdf.line(pageW - margin - 50, sigY, pageW - margin, sigY);
 
-      // Name
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.setTextColor(20, 20, 20);
+      pdf.setTextColor(...TEXT_DARK);
       pdf.text("RAHEEM FAISY", pageW - margin - 50, sigY + 5);
 
-      // Role
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
-      pdf.setTextColor(100, 100, 100);
+      pdf.setTextColor(...TEXT_MUTED);
       pdf.text("Sadar Muallim Noorul Huda Madrassa Palangad", pageW - margin - 50, sigY + 10);
 
       pdf.save(`Result_${result.registerNumber}.pdf`);
     };
   }
+
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-center gap-4">
@@ -277,9 +281,12 @@ export default function ResultViewer({ result, onReset }: ResultProps) {
       </div>
 
       <div className="bg-white p-6 md:p-10 rounded-xl shadow-2xl border-4 border-primary/20">
-        <div className="text-center space-y-2 mb-8 pb-6 border-b-2 border-dashed border-muted">
+        {/* Header */}
+        <div className="text-center space-y-1 mb-8 pb-6 border-b-2 border-dashed border-muted">
           <h2 className="text-3xl font-bold text-primary uppercase tracking-wider">Noorul Huda Madrassa</h2>
-          <p className="text-muted-foreground font-medium">Academic Performance Report</p>
+          <p className="text-muted-foreground font-medium">Palangad, Pannikkottur (Po)</p>
+          <p className="text-muted-foreground text-sm font-medium">Reg. No: 5287</p>
+          <p className="text-muted-foreground font-medium">Public Examination Result - 2026</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
